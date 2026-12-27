@@ -10,6 +10,7 @@ pub mod utils;
 pub mod world;
 
 pub use aabb::Aabb;
+pub use bvh::BvhNode;
 pub use camera::Camera;
 pub use hittable::{HitRecord, Hittable};
 pub use interval::Interval;
