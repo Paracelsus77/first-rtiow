@@ -57,11 +57,14 @@ impl Aabb {
         let t1 = (box_min - ray_origin) * ray_inv_dir;
         let t2 = (box_max - ray_origin) * ray_inv_dir;
 
-        let t_min_vec = t1.min(t2);
-        let t_max_vec = t1.max(t2);
+        let tmin_s = Vec3A::splat(ray_t.min);
+        let tmax_s = Vec3A::splat(ray_t.max);
 
-        let t_enter = t_min_vec.max_element().max(ray_t.min);
-        let t_exit = t_max_vec.min_element().min(ray_t.max);
+        let t_min = t1.max(tmin_s).min(t2.max(tmin_s));
+        let t_max = t1.min(tmax_s).max(t2.min(tmax_s));
+
+        let t_enter = t_min.max_element();
+        let t_exit = t_max.min_element();
 
         t_enter < t_exit
     }

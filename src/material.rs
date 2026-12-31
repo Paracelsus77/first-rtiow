@@ -69,12 +69,16 @@ impl Dielectric {
         let unit_direction = r_in.direction.normalize();
 
         let cos_theta = (-unit_direction.dot(rec.normal)).min(1.0);
-        let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
 
-        let direction = if ri * sin_theta > 1.0 || reflectance(cos_theta, ri) > rand_float() {
+        let direction = if reflectance(cos_theta, ri) > rand_float() {
             unit_direction.reflect(rec.normal)
         } else {
-            unit_direction.refract(rec.normal, ri)
+            let refracted = unit_direction.refract(rec.normal, ri);
+            if refracted.length_squared() > 0.0 {
+                refracted
+            } else {
+                unit_direction.reflect(rec.normal)
+            }
         };
 
         // let refracted = r_in.direction.normalize().refract(rec.normal, ri);

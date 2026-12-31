@@ -25,9 +25,9 @@ If you want to tackle them step by step, this order goes from highest-impact bug
 2. Implement `Default` for `Interval` (`src/interval.rs`)
 3. ~~Fix `HittableList::bounding_box()` (`src/world.rs`)~~ *(done)*
 4. ~~Resolve `BvhNode`'s silent `Hittable` impl (`src/bvh.rs`)~~ *(done)*
-5. Pass `camera.image_width` / `camera.image_height` to `update_with_buffer` (`src/main.rs`)
+5. ~~Pass `camera.image_width` / `camera.image_height` to `update_with_buffer` (`src/main.rs`)~~ *(done)*
 6. Clean up `_r_in`, duplicate sphere math, `mid`/`bbox` redundancy, and small leftovers
-7. Understand the `Aabb::hit` NaN edge case and `Dielectric::refract` rounding edge case
+7. ~~Understand the `Aabb::hit` NaN edge case and `Dielectric::refract` rounding edge case~~ *(done)*
 8. Write a few quick unit tests (`#[cfg(test)]`) to verify your fixes
 9. *(Optional)* Experiment with the performance notes (and benchmark with the render timer you already have!)
 
@@ -117,19 +117,21 @@ If you want to tackle them step by step, this order goes from highest-impact bug
 
 ---
 
-### 1.4 `Aabb::hit()` NaN edge case for axis-aligned grazing rays
+### ~~1.4 `Aabb::hit()` NaN edge case for axis-aligned grazing rays~~ [DONE]
 
-- **Where:** `src/aabb.rs:45-66`
+- **Where:** `src/aabb.rs:45-68`
 - **Current code:**
   ```rust
   let t1 = (box_min - ray_origin) * ray_inv_dir;
   let t2 = (box_max - ray_origin) * ray_inv_dir;
 
-  let t_min_vec = t1.min(t2);
-  let t_max_vec = t1.max(t2);
+  let t_min = t1.min(t2);
+  let t_max = t1.max(t2);
 
-  let t_enter = t_min_vec.max_element().max(ray_t.min);
-  let t_exit = t_max_vec.min_element().min(ray_t.max);
+  // make sure that axis aligned boxes work correctly
+  // https://tavianator.com/2015/ray_box_nan.html
+  let t_enter = ray_t.min.max(t_min.x).max(t_min.y).max(t_min.z);
+  let t_exit = ray_t.max.min(t_max.x).min(t_max.y).min(t_max.z);
 
   t_enter < t_exit
   ```
@@ -137,16 +139,36 @@ If you want to tackle them step by step, this order goes from highest-impact bug
   Suppose a ray is perfectly parallel to the X slab (`r.direction.x == 0.0`), so `r.inv_direction.x` is `+inf` (or `-inf`).
   - If `r.origin.x` is strictly inside `[box_min.x, box_max.x]`, the signs of `(box_min - origin)` and `(box_max - origin)` are opposite, so `t1.x` and `t2.x` are `-inf` and `+inf`. That works fine!
   - If `r.origin.x == box_min.x` (exactly on the boundary), `0.0 * inf = NaN` in IEEE 754 floating-point math.
-  - Because SIMD `min`/`max` instructions can return either operand on `NaN` depending on architecture and argument order (unlike IEEE 754-2008 `minNum`/`maxNum`), `t_min_vec.x` / `t_max_vec.x` can become `NaN`, which then propagates into `t_enter < t_exit` and silently evaluates to `false` (dropping a valid hit).
+  - Calling `ray_t.min.max(t_min.x)...` prevents a `NaN` from surviving past `t_min`, *but* the `NaN` can already be turned into the wrong infinity inside `t1.min(t2)` / `t1.max(t2)`:
+    - With `origin.x == box_min.x` and `direction.x == +0.0` (`inv_dir.x = +inf`): `t1.x = NaN`, `t2.x = +inf`. IEEE `min(NaN, +inf)` (including `f32::min` and arm64 `fminnm`) returns `+inf`, so `t_enter` becomes `+inf` and `t_enter < t_exit` returns `false` (missed hit).
+    - The reverse happens with `direction.x == -0.0` (`t2.x = -inf` → `t_max.x = -inf` → `t_exit = -inf`).
+- **Update / remaining fix:**  
+  Clamp each endpoint against `ray_t.min` / `ray_t.max` *before* taking `min`/`max` between `t1` and `t2` (Tavian's 2015 formula), with `tmin_s` / `tmax_s` as the second operand:
+  ```rust
+  let tmin_s = Vec3A::splat(ray_t.min);
+  let tmax_s = Vec3A::splat(ray_t.max);
+
+  let t_min = t1.max(tmin_s).min(t2.max(tmin_s));
+  let t_max = t1.min(tmax_s).max(t2.min(tmax_s));
+
+  let t_enter = t_min.max_element();
+  let t_exit = t_max.min_element();
+
+  t_enter < t_exit
+  ```
+  Wait — verify why no `NaN` survives:
+  - On `box_min` with `dir = +0.0` (`t1 = NaN, t2 = +inf`): `t_min = min(max(NaN, ray_t.min), max(+inf, ray_t.min)) = min(ray_t.min, +inf) = ray_t.min`, and `t_max = max(min(NaN, ray_t.max), min(+inf, ray_t.max)) = ray_t.max`.
+  - Strictly outside (`t1 = +inf, t2 = +inf`): `t_min = +inf`, so `t_enter < t_exit` is still `false`.
+  - On arm64 (`fminnm`/`fmaxnm`) this always picks the non-NaN operand; on x86 SSE (`minps`/`maxps`) the second operand (`tmin_s` / `tmax_s`) is returned on NaN.
 - **What to know when fixing:**
-  - Look up *Tavian Barnes's* follow-up post on NaN-safe slab tests (comparing `f32::min` / `f32::max` with the non-NaN operand in the right position, or in Rust checking `t1` ordering).
+  - Look up *Tavian Barnes's* follow-up post on NaN-safe slab tests (`https://tavianator.com/2015/ray_box_nan.html`).
   - Remember `f32::min(a, b)` in Rust std returns the *non-NaN* argument if one is NaN — whereas raw SIMD intrinsics in `glam` (`Vec3A::min`/`max`) prioritize speed and use platform SIMD semantics (you can verify `glam`'s docs for `Vec3A::min` behavior on your target).
   - When you later add **zero-thickness** primitives (like Book 2's quads/planes), you'll also want to pad any AABB axis interval whose `size() < delta` (e.g., `0.0001`) using `Interval::expand`, which you already wrote!
 - **Note on `Sphere` right now:** With non-zero-radius spheres, grazing a face exactly is very rare, so this is low urgency right now — mainly worth understanding before Book 2.
 
 ---
 
-### 1.5 `update_with_buffer` dimensions mismatch risk
+### ~~1.5 `update_with_buffer` dimensions mismatch risk~~ [DONE]
 
 - **Where:** `src/main.rs:196-209`
 - **Current code:**
@@ -164,7 +186,7 @@ If you want to tackle them step by step, this order goes from highest-impact bug
 
 ---
 
-### 1.6 Subtle floating-point edge case in `Dielectric::scatter`
+### ~~1.6 Subtle floating-point edge case in `Dielectric::scatter`~~ [DONE]
 
 - **Where:** `src/material.rs:69-81`
 - **What happens:**  

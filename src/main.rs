@@ -194,8 +194,6 @@ fn main() {
     let mut redraw_needed = true;
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
-        let new_size = window.get_size();
-
         if redraw_needed {
             let start = Instant::now();
             render_parallel(&mut buffer, &camera, &world, &bvh);
@@ -205,7 +203,7 @@ fn main() {
         }
 
         window
-            .update_with_buffer(&buffer, new_size.0, new_size.1)
+            .update_with_buffer(&buffer, camera.image_width, camera.image_height)
             .unwrap();
     }
 }
