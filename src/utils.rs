@@ -34,7 +34,7 @@ pub fn random_unit_vector() -> Vec3 {
         );
         let lensq = p.length_squared();
         if lensq < 1.0 && lensq > f32::EPSILON {
-            return p;
+            return p / lensq.sqrt();
         }
     }
 }

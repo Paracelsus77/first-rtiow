@@ -85,14 +85,8 @@ impl BvhNode {
             }
         }
     }
-}
 
-impl Hittable for BvhNode {
-    fn hit(&self, _r: Ray, _t_ray: Interval) -> Option<HitRecord> {
-        None
-    }
-
-    fn bounding_box(&self) -> Aabb {
+    pub fn bounding_box(&self) -> Aabb {
         match self {
             BvhNode::Leaf {
                 bbox,

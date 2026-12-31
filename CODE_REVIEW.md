@@ -21,10 +21,10 @@ Before diving into fixes, several choices here are genuinely great Rust habits w
 
 If you want to tackle them step by step, this order goes from highest-impact bugs to optional optimizations:
 
-1. Fix `random_unit_vector()` normalization (`src/utils.rs`)
+1. ~~Fix `random_unit_vector()` normalization (`src/utils.rs`)~~ *(done)*
 2. Implement `Default` for `Interval` (`src/interval.rs`)
-3. Fix `HittableList::bounding_box()` (`src/world.rs`)
-4. Resolve `BvhNode`'s silent `Hittable` impl (`src/bvh.rs`)
+3. ~~Fix `HittableList::bounding_box()` (`src/world.rs`)~~ *(done)*
+4. ~~Resolve `BvhNode`'s silent `Hittable` impl (`src/bvh.rs`)~~ *(done)*
 5. Pass `camera.image_width` / `camera.image_height` to `update_with_buffer` (`src/main.rs`)
 6. Clean up `_r_in`, duplicate sphere math, `mid`/`bbox` redundancy, and small leftovers
 7. Understand the `Aabb::hit` NaN edge case and `Dielectric::refract` rounding edge case
@@ -35,7 +35,7 @@ If you want to tackle them step by step, this order goes from highest-impact bug
 
 ## 1. Correctness & Edge Cases
 
-### 1.1 `random_unit_vector()` doesn't normalize the vector
+### ~~1.1 `random_unit_vector()` doesn't normalize the vector~~ [DONE]
 
 - **Where:** `src/utils.rs:27-40`
 - **Current code:**
@@ -59,7 +59,7 @@ If you want to tackle them step by step, this order goes from highest-impact bug
 
 ---
 
-### 1.2 `BvhNode` implements `Hittable` with a silent `None`
+### ~~1.2 `BvhNode` implements `Hittable` with a silent `None`~~ [DONE]
 
 - **Where:** `src/bvh.rs:89-108`
 - **Current code:**
@@ -91,7 +91,7 @@ If you want to tackle them step by step, this order goes from highest-impact bug
 
 ---
 
-### 1.3 `HittableList::bounding_box()` panics with `todo!()`
+### ~~1.3 `HittableList::bounding_box()` panics with `todo!()`~~ [DONE]
 
 - **Where:** `src/world.rs:28-30`
 - **Current code:**

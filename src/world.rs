@@ -26,6 +26,8 @@ impl Hittable for HittableList {
     }
 
     fn bounding_box(&self) -> Aabb {
-        todo!()
+        self.objects
+            .iter()
+            .fold(Aabb::EMPTY, |acc, a| Aabb::union(acc, a.bounding_box()))
     }
 }
